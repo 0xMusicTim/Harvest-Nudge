@@ -16,9 +16,14 @@ mkdir -p "$OUT"
 
 for arch in arm64 x86_64; do
     echo "== compiling $arch"
-    swiftc -O -swift-version 5 -module-name HarvestNudge \
+    if ! swiftc -O -swift-version 5 -module-name HarvestNudge \
         -sdk "$(xcrun --sdk macosx --show-sdk-path)" -target "$arch-apple-macos13.0" \
-        -o "$OUT/HarvestNudge-$arch" Sources/*.swift
+        -o "$OUT/HarvestNudge-$arch" Sources/*.swift 2>&1 | tee "$OUT/swiftc-$arch.log"; then
+        # repeat the errors as GitHub annotations, so they show on the run's summary page
+        grep -E "^Sources/[^:]+:[0-9]+:[0-9]+: error: " "$OUT/swiftc-$arch.log" | head -20 |
+            sed -E 's#^(Sources/[^:]+):([0-9]+):([0-9]+): error: (.*)$#::error file=mac/\1,line=\2,col=\3::\4#' || true
+        exit 1
+    fi
 done
 lipo -create -output "$OUT/HarvestNudge" "$OUT/HarvestNudge-arm64" "$OUT/HarvestNudge-x86_64"
 lipo -info "$OUT/HarvestNudge"
