@@ -1,0 +1,100 @@
+name: Mac build
+
+on:
+  push:
+    branches: ['**']
+    paths: ['mac/**', '.github/workflows/mac.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            V="${{ github.event.release.tag_name }}"
+            V="${V#v}"; V="${V#V}"
+          else
+            V="0.9.${{ github.run_number }}"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Building version $V"
+
+      - name: Build
+        shell: bash
+        run: bash mac/build.sh "${{ steps.v.outputs.version }}" "${{ github.run_number }}" 2>&1 | tee mac-build.log
+
+      - name: Self-test (every window, every theme and language)
+        id: selftest
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p selftest/pictures
+          "mac/build/Harvest Nudge.app/Contents/MacOS/HarvestNudge" --selftest "$PWD/selftest/pictures" \
+            --data "$RUNNER_TEMP/hn-selftest-data" --test --no-sound 2>&1 | tee selftest/selftest.log
+          grep -q "SELFTEST OK" selftest/selftest.log
+
+      - name: Keep the build log, the app and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harvest-nudge-mac-${{ steps.v.outputs.version }}
+          path: |
+            mac-build.log
+            mac/build/HarvestNudge-mac.zip
+            selftest/
+          if-no-files-found: warn
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" mac/build/HarvestNudge-mac.zip --clobber --repo "${{ github.repository }}"
+
+      - name: Publish the Mac test build
+        if: github.event_name != 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mac-test --yes --cleanup-tag --repo "${{ github.repository }}" || true
+          cat > notes.md <<NOTES
+          Test build of Harvest Nudge for Mac (version ${{ steps.v.outputs.version }}), built from ${GITHUB_SHA::7}.
+
+          **To install:** download HarvestNudge-mac.zip below, double-click it, and drag **Harvest Nudge** into your **Applications** folder.
+          Open it once; macOS will say it can't check it. Then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+          It lives in the menu bar (the little clock at the top of the screen). Test builds update themselves to newer test builds.
+          Self-test: ${{ steps.selftest.outcome }}.
+          NOTES
+          gh release create mac-test mac/build/HarvestNudge-mac.zip --prerelease \
+            --title "Mac test build ${{ steps.v.outputs.version }}" --notes-file notes.md \
+            --target "${GITHUB_SHA}" --repo "${{ github.repository }}"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Harvest Nudge for Mac ${{ steps.v.outputs.version }}"
+            echo "Self-test: **${{ steps.selftest.outcome }}**"
+            echo '```'
+            tail -n 25 selftest/selftest.log 2>/dev/null || echo "(no self-test log)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
