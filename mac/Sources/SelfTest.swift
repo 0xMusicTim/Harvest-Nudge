@@ -95,7 +95,7 @@ enum SelfTest {
                 let s = T.at(day, m), e = T.at(day, m + len)
                 st.data.entries.append(Entry(date: key, project: p, minutes: len, start: T.clock(s), end: T.clock(e),
                                              created: T.iso(e), note: note, idle: idle))
-                _ = st.touch(p, e)
+                if !idle { _ = st.touch(p, e) }     // idle time isn't a project
                 m += len
             }
             add(projects[back % 4], 95, note: back % 2 == 0 ? "storyboard v2" : nil)
