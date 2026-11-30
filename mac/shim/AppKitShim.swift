@@ -428,8 +428,10 @@ open class NSStatusBar: NSObject {
     open func removeStatusItem(_ i: NSStatusItem) {}
     open var thickness: CGFloat { return 22 }
 }
-public let NSVariableStatusItemLength: CGFloat = -1
-public let NSSquareStatusItemLength: CGFloat = -2
+extension NSStatusItem {
+    public static let variableLength: CGFloat = -1
+    public static let squareLength: CGFloat = -2
+}
 
 open class NSAppearance: NSObject {
     public struct Name: Hashable { public let rawValue: String; public static let darkAqua = Name(rawValue: "d"), aqua = Name(rawValue: "a"), vibrantDark = Name(rawValue: "vd") }
