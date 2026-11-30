@@ -81,9 +81,15 @@ jobs:
           Open it once; macOS will say it can't check it. Then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 
           It lives in the menu bar (the little clock at the top of the screen). Test builds update themselves to newer test builds.
+          (You only need HarvestNudge-mac.zip; selftest-pictures.zip is for checking the layout.)
           Self-test: ${{ steps.selftest.outcome }}.
           NOTES
-          gh release create mac-test mac/build/HarvestNudge-mac.zip --prerelease \
+          FILES="mac/build/HarvestNudge-mac.zip"
+          if [ -d selftest/pictures ] && [ -n "$(ls -A selftest/pictures)" ]; then
+            (cd selftest && zip -qr ../selftest-pictures.zip pictures selftest.log)
+            FILES="$FILES selftest-pictures.zip"
+          fi
+          gh release create mac-test $FILES --prerelease \
             --title "Mac test build ${{ steps.v.outputs.version }}" --notes-file notes.md \
             --target "${GITHUB_SHA}" --repo "${{ github.repository }}"
 
