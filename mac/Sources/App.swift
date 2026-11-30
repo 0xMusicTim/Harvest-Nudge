@@ -577,7 +577,7 @@ final class App: NSObject, NSMenuDelegate {
     // MARK: menu bar
 
     private func buildMenuBar() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSVariableStatusItemLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = Icons.menuBar(active: false)
         menu.delegate = self
         menu.autoenablesItems = false
