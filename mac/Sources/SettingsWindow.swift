@@ -17,6 +17,7 @@ final class SettingsWindow: ThemedWindow {
     private var bLang: FlatButton!
     private var langNote: Label!
     private var titlesLbl: Label!
+    private var titlesRowY: CGFloat = 0, titlesRight: CGFloat = 0
     private var bTitles: FlatButton!
     private var pendingLang: String
     private let originalTheme: String
@@ -134,7 +135,7 @@ final class SettingsWindow: ThemedWindow {
         // ---------------- right column
         y = top
         head(L.tr("Activity-based suggestions"), xR, y); y += 28
-        cTrack = FlatCheck(L.tr("Suggest projects from the windows I use"), c.trackActivity); cTrack.limit(colW); put(cTrack, xR, y); y += cTrack.h + 4
+        cTrack = FlatCheck(L.tr("Suggest projects from the apps I use"), c.trackActivity); cTrack.limit(colW); put(cTrack, xR, y); y += cTrack.h + 4
         let privacy = note(L.tr("Only while you're clocked in. App names (and window titles, if you allow them) stay in the data folder on this Mac — no screenshots, nothing is sent anywhere. Suggestions learn from what you confirm."),
                            xR + 28, y, colW - 28)
         y = privacy.bottom + 10
@@ -146,6 +147,7 @@ final class SettingsWindow: ThemedWindow {
         bTitles.action = { [weak self] in Platform.askAccessibility(); self?.refreshTitles() }
         put(bTitles, xR + colW - bTitles.w, y)
         titlesLbl.frame = CGRect(x: xR + 28, y: y, width: bTitles.x - xR - 36, height: 28)
+        titlesRowY = y; titlesRight = xR + colW
         canvas.addSubview(titlesLbl)
         refreshTitles()
         y += 40
@@ -238,9 +240,10 @@ final class SettingsWindow: ThemedWindow {
         let on = Platform.accessibilityAllowed
         titlesLbl.text = on ? L.tr("Window titles: on (Accessibility allowed)") : L.tr("Window titles: off — suggestions use app names")
         titlesLbl.color = on ? { Theme.green } : { Theme.muted }
-        titlesLbl.wrap(titlesLbl.w)
-        titlesLbl.h = 28
         bTitles.isHidden = on
+        // the whole row when the button is hidden; wraps to two lines in longer languages
+        titlesLbl.wrap((on ? titlesRight : bTitles.x - 8) - titlesLbl.x)
+        titlesLbl.y = titlesRowY + (28 - titlesLbl.h) / 2
         titlesLbl.needsDisplay = true
     }
 
@@ -292,6 +295,7 @@ final class SettingsWindow: ThemedWindow {
         bUpd.fit(12)
         bUpd.x = updRight - bUpd.w
         updStatus.w = bUpd.x - updStatus.x - 12
+        updStatus.wraps = updStatus.preferredWidth > updStatus.w     // two lines rather than "…" in longer languages
         updStatus.toolTip = updStatus.preferredWidth > updStatus.w ? updStatus.text : L.f("New versions come from {0}", Updates.repoPage.replacingOccurrences(of: "https://", with: ""))
         updStatus.needsDisplay = true
     }
